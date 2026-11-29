@@ -4,8 +4,8 @@ C @(#)brent.f    1.1 9/7/90
 C Brent's method root finding, calls dchisqr(x,tmp,r,nsum) function for fftfit
 C Fit refined till output accuracy is tol
 
-      parameter (itmax=100,eps=6.e-8)
-      real*4 tmp(*),pha(*)
+      parameter (itmax=100,eps=6.e-8,MAXSAM=8192)
+      real*4 tmp(MAXSAM/2),pha(MAXSAM/2)
 
       a=x1
       b=x2
@@ -72,7 +72,8 @@ C Fit refined till output accuracy is tol
 
       function dchisqr(tau,tmp,r,nsum)
 
-      real*4 tmp(*),r(*)
+      parameter (MAXSAM=8192)
+      real*4 tmp(MAXSAM/2),r(MAXSAM/2)
 
       s=0.
       do 40 k=1,nsum

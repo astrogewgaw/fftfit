@@ -5,9 +5,12 @@ import numpy as np
 
 import fftfit._kernels as kernels
 
-# The FFTFIT kernels compute the coarse cross-correlation from the first 16
-# harmonics, so a profile needs at least 2 * 16 bins.
+# Limits of the original Fortran FFTFIT, which is kept unmodified:
+#   * ffft.f is a radix-2 FFT, so the length must be a power of 2;
+#   * fccf.f uses the first 16 harmonics, so at least 2 * 16 bins are needed;
+#   * the work arrays have a fixed size of MAXSAM = 8192 samples.
 MIN_NBINS = 32
+MAX_NBINS = 8192
 
 
 class FFTFitResult(NamedTuple):
@@ -74,9 +77,9 @@ def fftfit(prof, tmpl, rotate=True):
         The observed pulse profile.
     tmpl : array_like
         The template (standard) profile. Must be the same length as ``prof``.
-        The length must be a power of 2 and at least 32 bins, since the
-        underlying FFT is radix-2. Resample profiles of other lengths first,
-        for example with ``scipy.signal.resample``.
+        The length must be a power of 2 between 32 and 8192 bins, which are
+        the limits of the original Fortran code. Resample profiles of other
+        lengths first, for example with ``scipy.signal.resample``.
     rotate : bool, optional
         If True (the default), the template harmonics are rotated so that the
         phase of the fundamental is zero, exactly as PRESTO's ``get_TOAs.py``
@@ -94,13 +97,21 @@ def fftfit(prof, tmpl, rotate=True):
     ------
     ValueError
         If the inputs are not 1-D, do not have the same length, contain
-        non-finite values, or their length is not a power of 2 >= 32.
+        non-finite values, or their length is not a power of 2 between 32
+        and 8192.
 
     Warns
     -----
     RuntimeWarning
-        If FFTFIT could not converge, in which case the TEMPO/PRESTO failure
-        flags (``shift = 0``, ``eshift = 999``) are returned.
+        If FFTFIT fails, in which case ``(0, 999, 0, 0, 0, 0, ngood)`` is
+        returned, exactly as PRESTO does.
+
+    Notes
+    -----
+    This wraps the original Fortran FFTFIT from TEMPO/PRESTO, unmodified,
+    and so reproduces its known limitations. In particular, a template with
+    fewer than 4 significant harmonics (``ngood < 4``), such as a pure
+    sinusoid or a very broad pulse, always fails.
     """
 
     prof = _as_profile(prof, "prof")
@@ -111,11 +122,12 @@ def fftfit(prof, tmpl, rotate=True):
         raise ValueError(
             f"prof and tmpl must have the same length, got {nbins} and {tmpl.size}."
         )
-    if nbins < MIN_NBINS or nbins & (nbins - 1):
+    if not (MIN_NBINS <= nbins <= MAX_NBINS) or nbins & (nbins - 1):
         raise ValueError(
-            f"FFTFIT needs a profile length that is a power of 2 and at least "
-            f"{MIN_NBINS} bins, got {nbins}. Resample the profile and template "
-            f"first, e.g. with scipy.signal.resample(x, {_next_pow2(nbins)})."
+            f"FFTFIT needs a profile length that is a power of 2 between "
+            f"{MIN_NBINS} and {MAX_NBINS} bins, got {nbins}. Resample the "
+            f"profile and template first, e.g. with "
+            f"scipy.signal.resample(x, {_nearest_pow2(nbins)})."
         )
 
     _, amps, phz = kernels.cprof(tmpl)
@@ -134,13 +146,19 @@ def fftfit(prof, tmpl, rotate=True):
         int(ngood),
     )
     if result.failed:
+        # The Fortran leaves b and errb unset when it bails out, so they can
+        # hold leftovers such as -inf. Return the same tuple as PRESTO does.
+        result = FFTFitResult(0.0, 999.0, 0.0, 0.0, 0.0, 0.0, int(ngood))
         warnings.warn(
-            "FFTFIT failed to converge; returning shift=0, eshift=999.",
+            f"FFTFIT failed (ngood = {result.ngood}); returning shift = 0, "
+            f"eshift = 999. Templates with fewer than 4 significant harmonics "
+            f"always fail.",
             RuntimeWarning,
             stacklevel=2,
         )
     return result
 
 
-def _next_pow2(n):
-    return max(MIN_NBINS, 1 << (int(n) - 1).bit_length())
+def _nearest_pow2(n):
+    n = min(max(int(n), MIN_NBINS), MAX_NBINS)
+    return 1 << (n - 1).bit_length()

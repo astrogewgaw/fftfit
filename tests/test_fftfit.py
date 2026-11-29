@@ -1,5 +1,3 @@
-import warnings
-
 import numpy as np
 import pytest
 
@@ -61,19 +59,27 @@ def test_poisson_integer_input():
 
 
 def test_issue_1_sinusoidal_template():
-    """Templates with < 4 significant harmonics used to always fail (gh-1)."""
+    """
+    The template from gh-1. A sinusoid has fewer than 4 significant harmonics,
+    which the original FFTFIT cannot fit. It must fail cleanly, as in PRESTO,
+    instead of returning leftovers like b = -inf.
+    """
     rng = np.random.default_rng(1)
     nbins = 1024
     tmpl = 100 * (1 + 0.2 * np.sin(2 * np.pi * np.arange(nbins) / nbins))
     prof = np.roll(rng.poisson(tmpl), 100)
-    with warnings.catch_warnings():
-        warnings.simplefilter("error")
-        res = fftfit.fftfit(prof, tmpl, rotate=False)
+    with pytest.warns(RuntimeWarning, match="fewer than 4"):
+        res = fftfit.fftfit(prof, tmpl)
+    assert res.failed
     assert res.ngood < 4
-    assert all(np.isfinite(res))
-    assert 0 < res.eshift < 20
-    assert abs(res.shift - 100) < 4 * res.eshift
-    assert res.b == pytest.approx(1.0, abs=5 * res.errb)
+    assert tuple(res)[:6] == (0.0, 999.0, 0.0, 0.0, 0.0, 0.0)
+
+
+def test_issue_1_non_power_of_2():
+    """The 1000-bin profile from gh-1 used to give garbage silently."""
+    x = 100 * (1 + 0.2 * np.sin(2 * np.pi * np.arange(1000) / 1000))
+    with pytest.raises(ValueError, match="resample\\(x, 1024\\)"):
+        fftfit.fftfit(x, x)
 
 
 def test_rotate_offset_is_fundamental_phase():
@@ -88,9 +94,9 @@ def test_rotate_offset_is_fundamental_phase():
     assert abs(wrapped(rot.shift - expected, nbins)) < 0.01
 
 
-def test_more_than_8192_bins():
-    """The kernels used to have fixed 8192-sample buffers."""
-    nbins = 16384
+def test_8192_bins():
+    """8192 bins is the largest size the Fortran work arrays can hold."""
+    nbins = 8192
     tmpl = gaussian(nbins, 0.5, width=0.01)
     prof = fourier_shift(tmpl, 1234.5)
     res = fftfit.fftfit(prof, tmpl, rotate=False)
@@ -116,7 +122,7 @@ def test_failure_warns_and_flags():
     assert (res.shift, res.eshift, res.b, res.errb) == (0.0, 999.0, 0.0, 0.0)
 
 
-@pytest.mark.parametrize("nbins", [1000, 100, 16])
+@pytest.mark.parametrize("nbins", [1000, 100, 16, 16384])
 def test_bad_length_raises(nbins):
     x = gaussian(nbins, 0.5)
     with pytest.raises(ValueError, match="power of 2"):

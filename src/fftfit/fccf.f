@@ -6,8 +6,8 @@ C  amp=p*s,pha=theta-phi.  Finds maximum of CCF at 64 lags over the pulsar
 C  period, and returns value of shift in radians.
 
       parameter (nprof=64)
-      parameter (twopi=6.2831853)
-      real*4 amp(*),pha(*)
+      parameter (MAXSAM=8192,twopi=6.2831853)
+      real*4 amp(MAXSAM/2),pha(MAXSAM/2)
       complex ccf(0:63)
 
       nh=nprof/2
