@@ -37,4 +37,12 @@ if ff.has_argument('-Wno-conversion')
   add_project_arguments('-Wno-conversion', language: 'fortran')
 endif
 
+# Do not fuse multiplies and adds into FMA instructions. gfortran does so by
+# default on e.g. arm64 (Apple Silicon), which changes the single-precision
+# rounding enough to flip which harmonics count as significant (ngood), and so
+# breaks agreement with the reference results from PRESTO's Fortran.
+if ff.has_argument('-ffp-contract=off')
+  add_project_arguments('-ffp-contract=off', language: 'fortran')
+endif
+
 subdir('src/fftfit')
