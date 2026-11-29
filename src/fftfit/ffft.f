@@ -10,8 +10,7 @@ C  uses radix-2 transforms.
 
 C  J. H. Taylor, Princeton University.
 
-      parameter(MAXSAM=8192)
-      complex d(MAXSAM),t,w,wstep,tt,uu
+      complex d(*),t,w,wstep,tt,uu
       data pi/3.14159265/
 
 C  Shuffle the data to bit-reversed order.

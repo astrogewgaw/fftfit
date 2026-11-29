@@ -5,9 +5,8 @@ C  Compute FFT of profile in array y(nmax), and return amplitude and phase
 C  in arrays amp(nh) and pha(nh).  Note that nh=nmax/2, and that the DC term
 C  is returned in c(0), fundamental in c(1), ..., Nyquist freq in c(nh).
 
-      parameter(MAXSAM=8192)
       real*4 y(nmax),amp(nh),pha(nh)
-      complex c(0:nh),temp(MAXSAM)
+      complex c(0:nh),temp(nh+1)
 
       do 10 i=1,nh
  10      temp(i)=cmplx(y(2*i-1),y(2*i))
