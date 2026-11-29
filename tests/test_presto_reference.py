@@ -8,6 +8,7 @@ from test_cprof.py and test_fftfit_port.py in PRESTO v6.4.0 (GPL v2).
 """
 
 from pathlib import Path
+import sys
 import warnings
 
 import numpy as np
@@ -31,6 +32,11 @@ PHA_AMP_FRAC = 1e-3  # "Significant" means amp > this * max(amp).
 
 @pytest.fixture(scope="module")
 def ref():
+    # The `meta` array was pickled with NumPy 2, which refers to numpy._core.
+    # NumPy < 2 calls it numpy.core, so alias it to be able to unpickle it.
+    if not hasattr(np, "_core") and "numpy._core" not in sys.modules:
+        sys.modules["numpy._core"] = np.core
+        sys.modules["numpy._core.multiarray"] = np.core.multiarray
     with np.load(REF, allow_pickle=True) as d:
         arrays = {key: d[key] for key in d.files}
     return arrays["meta"], arrays
