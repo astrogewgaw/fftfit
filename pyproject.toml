@@ -1,10 +1,43 @@
 [build-system]
+build-backend = "mesonpy"
 requires = [
-    "wheel",
-    "numpy>=1.0",
-    "setuptools>=45",
-    "setuptools_scm[toml]>=6.0",
+    "meson-python>=0.15",
+    "numpy>=2.0",
+    "setuptools_scm>=8",
 ]
 
+[project]
+name = "fftfit"
+dynamic = ["version"]
+description = "The FFTFIT algorithm, in Python."
+readme = "README.md"
+license = { file = "LICENSE" }
+authors = [{ name = "Ujjwal Panda", email = "ujjwalpanda97@gmail.com" }]
+requires-python = ">=3.9"
+dependencies = ["numpy>=1.22"]
+classifiers = [
+    "Operating System :: Unix",
+    "Operating System :: MacOS :: MacOS X",
+    "Programming Language :: Fortran",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.9",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "License :: OSI Approved :: MIT License",
+    "Topic :: Scientific/Engineering :: Astronomy",
+]
+
+[project.urls]
+"Source Code" = "https://github.com/astrogewgaw/fftfit"
+"Bug Reports" = "https://github.com/astrogewgaw/fftfit/issues"
+
+[project.optional-dependencies]
+test = ["pytest"]
+
 [tool.setuptools_scm]
-write_to = "src/fftfit/_version.py"
+fallback_version = "0.0.0"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
