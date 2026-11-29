@@ -1,0 +1,108 @@
+name: CI
+
+on:
+  push:
+    branches: [main, dev]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Test (Python ${{ matrix.python-version }}, ${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+        python-version: ["3.10", "3.11", "3.12", "3.13", "3.14"]
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # setuptools_scm needs the history and tags to compute the version.
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          allow-prereleases: true
+
+      - uses: fortran-lang/setup-fortran@v1
+        with:
+          compiler: gcc
+          version: 13
+
+      - name: Build and install
+        # An isolated build from source, as in `pip install fftfit`.
+        run: python -m pip install -v ".[test]"
+
+      - name: Run tests
+        run: python -m pytest -v
+
+  oldest-deps:
+    name: Test (Python 3.10, oldest NumPy)
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+
+      - uses: fortran-lang/setup-fortran@v1
+        with:
+          compiler: gcc
+          version: 13
+
+      - name: Build and install
+        run: python -m pip install ".[test]"
+
+      - name: Install the oldest supported NumPy
+        run: python -m pip install "numpy==1.23.5"
+
+      - name: Run tests
+        run: python -m pytest -v
+
+  dist:
+    name: Build and test the sdist
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - uses: fortran-lang/setup-fortran@v1
+        with:
+          compiler: gcc
+          version: 13
+
+      - name: Build sdist and wheel
+        run: |
+          python -m pip install build
+          python -m build
+
+      - name: Install the sdist and run its tests
+        run: |
+          python -m venv /tmp/venv
+          /tmp/venv/bin/pip install dist/*.tar.gz pytest
+          mkdir /tmp/sdist
+          tar xzf dist/*.tar.gz -C /tmp/sdist --strip-components=1
+          cd /tmp
+          /tmp/venv/bin/python -m pytest -v /tmp/sdist/tests
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist/
