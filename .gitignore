@@ -1,5 +1,6 @@
 dist
 build
+.mesonpy-*
 .egg
 .nox
 .vscode
@@ -8,7 +9,6 @@ __pycache__
 .mypy_cache
 .pytest_cache
 .ipynb_checkpoints
-src/fftfit/_version.py
 
 *.o
 *.so

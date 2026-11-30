@@ -52,6 +52,7 @@ default:
     rm -rf dist
     rm -rf build
     rm -rf .eggs
+    rm -rf .mesonpy-*
     rm -rf .coverage
     rm -rf .mypy_cache
     rm -rf .pytest_cache
@@ -60,7 +61,7 @@ default:
 
 # Run tests.
 @test: && clean
-	ward
+    pytest
 
 # Install.
 @install: && clean
@@ -71,12 +72,10 @@ default:
 @uninstall: && clean
     echo "Uninstalling {{pkg}}..."
     pip uninstall {{pkg}}
-    rm -rf src/{{pkg}}.egg-info
-    rm -rf src/{{pkg}}/_version.py
 
 # Build source distribution.
 dist:
-    python setup.py sdist bdist_wheel
+    python -m build
 
 # Upload package to the Test PYPI.
 @upload_test:
@@ -84,4 +83,4 @@ dist:
 
 # Upload package to the real PyPI.
 @upload:
-    twine upload dist *
+    twine upload dist/*
